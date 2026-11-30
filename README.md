@@ -40,6 +40,7 @@ The goal is to classify 256×256 RGB images captured by the (fictional) SPAGHETT
 │   ├── 02_baseline.ipynb           # Simple CNN baseline
 │   └── 03_final_model.ipynb        # Final model: training, evaluation and submission
 ├── data/                            # Information provided in the challenge
+├── past_notebooks/                            # Past exercises notebook
 ├── submissions/                    # Generated .csv files for Kaggle
 ├── report/                         # Final report (PDF, LaTeX template)
 ├── requirements.txt
