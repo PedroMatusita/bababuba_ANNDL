@@ -1,0 +1,164 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{an2dl}
+
+% Replace the student IDs and Kaggle usernames before submission.
+\teamname{bababuba}
+\member{Pedro Matusita}{[Student ID]}{[Kaggle username]}
+\member{Gustavo Baeta}{[Student ID]}{[Kaggle username]}
+\member{Lucas Lacerda}{[Student ID]}{[Kaggle username]}
+\member{Andre Rosenburg}{[Student ID]}{[Kaggle username]}
+
+\begin{document}
+
+\maketitle
+\showrules % Read and understand the rules, then remove this command
+           % to use the full three-page allowance.
+
+% =========================================================
+\section{Dataset Description}
+\label{sec:dataset}
+% =========================================================
+
+The SPAGHETTI-1 challenge is a 10-class classification task on
+256$\times$256 RGB PNG telescope images. The dataset contains 4,328 labeled
+training images and 14,736 test images. Class frequencies are imbalanced:
+class 2 has 744 training images, while class 4 has 83 (an 8.96:1 ratio).
+Submissions are evaluated using weighted F1.
+
+% =========================================================
+\section{Pre-processing}
+\label{sec:preprocessing}
+% =========================================================
+
+Notebook 01 checks image readability and dimensions, summarizes color
+statistics, and flags near-duplicates and other unusual images for review.
+It also searches for rotated matches to the confirmed artifact
+\texttt{train\_02998} (5-degree rotation steps; similarity threshold 0.70).
+This dataset-specific match is used for triage, not as a general corruption
+detector. The review CSV marks 45 images for removal, 261 to keep, and 3
+for review; training excludes only removal recommendations and images that
+fail readability or structure checks. The baseline resizes images to
+128$\times$128. The transfer-learning pipeline resizes to
+160$\times$160 and applies horizontal/vertical flips, rotations, mild
+brightness/contrast/saturation jitter, and ImageNet normalization to its
+training data.
+
+% =========================================================
+\section{Experiments Log}
+\label{sec:log}
+% =========================================================
+
+The experiments use the same fixed, stratified 80/20 train/validation
+split (seed 42) and select checkpoints by validation weighted F1. The
+baseline and transfer-learning models are compared on that split; the
+validation set is also used to choose among fine-tuning settings, so the
+winning validation score is a tuning result. The final notebook evaluates
+the selected model and validates the test-submission format.
+
+% Optional: delete this table if you describe the setup in prose.
+\begin{center}
+\small\color{gray}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+    \toprule
+    \textbf{Item} & \textbf{Setting} \\
+    \midrule
+    Data split        & Stratified 80/20 hold-out; random seed 42 \\
+    Metric            & Weighted F1; higher is better \\
+    Repetitions       & One fixed split; one run per configuration \\
+    Training defaults & Adam, cross-entropy, validation-based checkpointing and early stopping; see experiments below \\
+    Compute           & Automatically uses CUDA when available, otherwise CPU; hardware and run times: \guide{record after execution} \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
+% ---------------------------------------------------------
+\subsection{E01: Baseline}
+\label{exp:e01}
+% ---------------------------------------------------------
+
+We train a four-layer convolutional neural network from scratch as a
+reference for the transfer-learning experiments. It uses three pooling
+stages, dropout, and a 10-class linear head. Training uses 128-pixel
+images, batches of 64, Adam (learning rate $10^{-3}$, weight decay
+$10^{-4}$), and at most 12 epochs, with a plateau scheduler and early
+stopping (patience 4).
+
+\begin{results}
+    Scratch CNN (128 px) & -- & -- \\
+\end{results}
+
+% ---------------------------------------------------------
+\subsection{E02: EfficientNet-B0 Head-Only Transfer Learning}
+\label{exp:e02}
+% ---------------------------------------------------------
+
+We initialize an EfficientNet-B0 backbone with ImageNet weights, replace
+its classifier for the 10 challenge classes, and train only the
+classification head before fine-tuning. The training pipeline uses
+160-pixel images, ImageNet normalization, class-weighted cross-entropy,
+Adam, and dropout 0.30 for up to 8 epochs. This phase provides a
+transfer-learning reference and the common starting checkpoint for the
+fine-tuning sweep.
+
+\begin{results}
+    EfficientNet-B0, frozen backbone & -- & -- \\
+\end{results}
+
+% ---------------------------------------------------------
+\subsection{E03: Controlled EfficientNet-B0 Fine-Tuning Sweep}
+\label{exp:e03}
+% ---------------------------------------------------------
+
+Starting from the head-only checkpoint, we fine-tune the top backbone
+stages for up to 8 epochs per configuration. Each trial changes one
+setting relative to the reference: fine-tuning learning rate, number of
+unfrozen stages, or classifier dropout. The selected checkpoint is the
+trial with the highest validation weighted F1.
+
+\begin{results}
+    Reference & -- & -- \\
+    Lower LR ($3\times10^{-6}$) & -- & -- \\
+    Higher LR ($3\times10^{-5}$) & -- & -- \\
+    Unfreeze 3 stages & -- & -- \\
+    Dropout 0.50 & -- & -- \\
+\end{results}
+
+The training notebooks currently contain no recorded training runs, so
+validation and leaderboard results are left as ``--''. After execution,
+replace these entries with the measured weighted-F1 scores and briefly
+state which configuration was selected, whether the leaderboard agreed
+with validation, and the main remaining limitation.
+
+\mainbodyend % Marks the end of the page-limited main body. Do not remove.
+
+% =========================================================
+\bibliographystyle{abbrv}
+\bibliography{references}
+
+% =========================================================
+% APPENDIX (not counted in the page limit)
+% =========================================================
+\clearpage
+\appendix
+
+\section{Team Contributions (mandatory)}
+\guide{Replace each line with the member's actual contributions; do not
+assign work based only on the experiment names.}
+
+\guide{\textbf{Pedro Matusita}: [contributions].\\
+\textbf{Gustavo Baeta}: [contributions].\\
+\textbf{Lucas Lacerda}: [contributions].\\
+\textbf{Andre Rosenburg}: [contributions].}
+
+\section{Use of AI and External Tools (mandatory)}
+\guide{List every AI model or external tool actually used, with its exact
+name/version and purpose, or write ``None''.}
+
+\section{Additional Material (optional)}
+\guide{Optional supporting material, e.g., learning curves, confusion
+matrices, per-class results, or hyperparameter tables. Teachers may
+ignore this section, so the main body must be self-contained: do not
+move results or explanations needed to follow
+Sections~\ref{sec:dataset}--\ref{sec:log} here.}
+
+\end{document}

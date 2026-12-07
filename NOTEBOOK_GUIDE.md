@@ -20,7 +20,9 @@ The baseline score is saved in `submissions/baseline_experiment.csv` so it can b
 
 ## 3. `notebooks/03_final_model.ipynb` — Use transfer learning
 
-This notebook builds on the baseline by using an ImageNet-pretrained EfficientNet-B0 model. It first trains the classification head while keeping the pretrained feature extractor fixed, then fine-tunes its top stages. It also uses image augmentation, class-weighted loss, dropout, and weight decay to help the model generalize and handle class imbalance.
+This notebook builds on the baseline by using an ImageNet-pretrained EfficientNet-B0 model. It first trains the classification head while keeping the pretrained feature extractor fixed, then runs a controlled fine-tuning sweep from the same head checkpoint. The sweep compares a reference setup with a lower/higher learning rate, one additional unfrozen backbone stage, and higher classifier dropout. It plots each trial's validation weighted-F1 curve, ranks the best scores, and compares all trials with the head-only and baseline results. The best fine-tuning checkpoint is selected by validation weighted F1 and compared with the head-only model before submission.
+
+The validation split is repeatedly used to compare settings and select a checkpoint, so its winning score is a tuning result and may be optimistic. Keep the validation split fixed for these comparisons and use the Kaggle leaderboard as a separate generalization check. The sweep uses five fine-tuning runs and will take longer than the former single fine-tuning run.
 
 The notebook evaluates the model with the same main metrics as the baseline, compares recorded experiments, and creates and validates a final test submission CSV.
 

@@ -1,0 +1,2 @@
+model,key_settings,validation_weighted_f1
+Baseline CNN,image_size=128; batch_size=64; best_epoch=11; learning_rate=0.001; weight_decay=0.0001; dropout=0.25; augmentation=none,0.38090315
