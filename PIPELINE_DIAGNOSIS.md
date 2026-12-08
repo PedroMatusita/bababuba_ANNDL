@@ -1,112 +1,80 @@
 # AN2DL Pipeline Diagnosis
 
-**Status (2026-12-08):** Steps 1–2 are complete. Step 3 is prepared but blocked on a CUDA-enabled runtime; no new full fine-tuning score is available yet.
-**Metric:** validation weighted F1. The repository does not contain Kaggle leaderboard scores for these runs.
+**Repository sweep: 2026-12-08**
+**Scope:** all tracked project documentation, challenge notebooks 01–07, the ten `past_notebooks/` course references, and the available data/result artifacts. Challenge data is present in the local checkout but is ignored by Git.
+**Metric:** validation weighted F1. No Kaggle leaderboard scores are stored in the repository.
 
-## Current status and next actions
+## Executive summary
 
-| Step | Status | Outcome / next action |
-|---|---|---|
-| 1. Tiny-batch sanity test | Complete | The retry reached 100% training accuracy with backbone LR `1e-4` and classifier LR `1e-3`. |
-| 2. Existing-model error analysis | Complete | The saved EfficientNet checkpoint reproduces weighted F1 `0.4195`; largest confusion is classes 5↔6. |
-| 3. Full fine-tuning | Prepared; not run | Run `notebooks/07_full_finetune.ipynb` in a CUDA-enabled Kaggle/Colab session with the challenge `data/` and `submissions/` files available. Save its checkpoint, probabilities, and experiment-log row back into this repository. |
-| 4. Ablations | Not started | Only consider after Step 3: try the color-jitter ablation first if time permits; otherwise prioritize resolution 256 only if GPU time remains. Do not spend remaining time on multiple architectures if the first run does not improve clearly. |
-| 5. Final assembly | Not started | Compare validation results; use the best available model(s), add TTA/ensemble only when saved probabilities are available, validate `fix_submission.csv`, then execute the final notebook and finish the report/email before the deadline. |
+- The baseline and EfficientNet experiments are recorded. The best saved validation result is **0.4195 weighted F1** from the three-stage EfficientNet-B0 fine-tuning run.
+- The saved final submission has the expected two columns, all **14,736** test rows in `sample_submission.csv` order, and labels in the range 0–9. This verifies its format and ordering, not its predictive quality.
+- The tiny-batch diagnostic reached 100% training accuracy on 64 examples. This shows that the model can memorize that subset; it does not establish generalization or independently validate every part of the full pipeline.
+- Notebook 06 reproduces the selected checkpoint's validation score and identifies substantial class confusions, especially 5↔6.
+- The scratch-CNN experiment notebook (04) and full fine-tuning notebook (07) have no saved executions. Notebook 07 is prepared for CUDA; there is no recorded full fine-tuning result.
+- No confirmed submission-order, label-range, or obvious preprocessing defect is evident in the reviewed code/artifacts. The leading evidence is weak validation performance and class-specific confusion, not a confirmed implementation bug.
 
-**Immediate blocker:** the local project environment uses CPU-only PyTorch (`torch.cuda.is_available() == False`). Do not start the full-data 224px run on this CPU. The prepared notebook checks for CUDA and stops explicitly; notebook 04 and its outputs remain untouched.
+## Dataset and cleaning
 
-## Results
+The local challenge data contains **4,328 labeled training images** and **14,736 test images**. Training labels are imbalanced: class 2 has 744 examples, while class 4 has 83 (about 8.96:1). The fixed cleaned dataset contains **4,283 examples**, after excluding the 45 entries marked `remove` in `submissions/flagged_images.csv` (about 1.04% of the original training set).
 
-| Model / experiment | Validation weighted F1 | Notes |
-|---|---:|---|
-| Baseline CNN (notebook 02) | 0.3809 | Best epoch 11; input size 128 |
-| EfficientNet-B0 head-only (notebook 03) | 0.3301 | Input size 160 |
-| EfficientNet-B0 fine-tuning — reference | 0.3839 | Two top backbone stages unfrozen |
-| EfficientNet-B0 fine-tuning — lower learning rate | 0.3492 | Two top stages unfrozen |
-| EfficientNet-B0 fine-tuning — higher learning rate | 0.4029 | Two top stages unfrozen |
-| EfficientNet-B0 fine-tuning — three stages unfrozen | **0.4195** | Best recorded experiment |
-| EfficientNet-B0 fine-tuning — more dropout | 0.3824 | Two top stages unfrozen |
-| Scratch residual CNN (notebook 04) | Not recorded | Checkpoint files exist, but no saved comparison CSV or notebook outputs with validation scores were found |
+The review CSV has 309 flagged rows: 261 `keep`, 45 `remove`, and 3 `review`. The removals are distributed across all classes: class 0: 6; 1: 7; 2: 6; 3: 3; 4: 3; 5: 2; 6: 5; 7: 2; 8: 5; 9: 6. The exercise-specific search for rotated matches to `train_02998` is a triage heuristic, not a general corruption detector. A comparison trained with the 45 removals restored is not recorded, so the cleaning rule's impact on model quality is unknown.
 
-These are saved validation results, not estimates of Kaggle performance. Since the validation split is used to select checkpoints and configurations, the best score is a tuning result and may be optimistic.
+The 80/20 stratified split uses seed 42. The reproduced validation partition has 857 examples. Class 4 has only 16 validation examples, so its per-class metrics are particularly uncertain.
 
-## Diagnosis checks
+## Recorded results
 
-1. **Validation versus leaderboard:** the recorded validation scores are low (0.33–0.42), so the repository evidence points first to a training/generalization problem rather than an obvious test-only failure. Kaggle scores for notebooks 02–04 are unavailable in the repository, so the validation-to-leaderboard gap cannot be quantified.
-2. **Preprocessing parity:** notebook 03 uses RGB conversion, resize to 160×160, scaling to `[0, 1]`, then ImageNet mean/std normalization for each dataset. Training adds augmentation before normalization; validation and test do not. This looks consistent in code. Per-batch tensor shape/statistics were not recorded, so runtime parity was not independently measured.
-3. **Submission ordering and inference:** notebook 03 constructs test records in `sample_submission.csv` order, disables training mode with `eval()`, uses `torch.inference_mode()`, and checks prediction IDs, count, label range, and written row order. No ordering or inference-mode bug is evident in the saved code.
-4. **Labels and split:** labels are read into integer records, the notebook checks that all ten classes are represented, and the split uses stratification with the configured seed 42. The validation run contains 857 examples. No shuffled-label mismatch is evident in the code.
-5. **Tiny-batch overfit:** the follow-up test passed at 100% training accuracy with a lower backbone learning rate; see Step 1 below.
-6. **Cleaning impact:** 45 of 4,283 training images are marked `remove` in `submissions/flagged_images.csv` (about 1.05%). Their class counts are: class 0: 6, 1: 7, 2: 6, 3: 3, 4: 3, 5: 2, 6: 5, 7: 2, 8: 5, 9: 6. The removals are spread across classes rather than concentrated in one class.
-7. **Fine-tuning setup:** EfficientNet-B0 uses 160×160 input rather than the suggested 224–256. The head-only run freezes the feature stages; the fine-tuning sweep unfreezes only the top two or three stages. BatchNorm layers are held in evaluation mode. The notebook applies flips, rotations, and mild brightness/contrast/saturation augmentation to training data only. These choices may limit performance, but the reviewed code does not establish that augmentation is corrupting images.
+All listed scores are validation weighted F1 on the fixed split, as recorded in `submissions/experiment_comparison.csv`.
 
-## Bugs found / suspected causes / evidence
+| Model / experiment | Input | Best validation weighted F1 | Evidence / note |
+|---|---:|---:|---|
+| Baseline CNN | 128 | 0.3809 | Best epoch 11; from scratch |
+| EfficientNet-B0 head-only | 160 | 0.3301 | ImageNet backbone frozen |
+| EfficientNet-B0 fine-tuning — reference | 160 | 0.3839 | Top 2 stages unfrozen; best epoch 7 |
+| EfficientNet-B0 fine-tuning — lower LR | 160 | 0.3492 | Top 2 stages; LR `3e-6`; best epoch 8 |
+| EfficientNet-B0 fine-tuning — higher LR | 160 | 0.4029 | Top 2 stages; LR `3e-5`; best epoch 6 |
+| EfficientNet-B0 fine-tuning — 3 stages | 160 | **0.4195** | Best recorded; best epoch 5 |
+| EfficientNet-B0 fine-tuning — more dropout | 160 | 0.3824 | Top 2 stages; dropout 0.5; best epoch 8 |
+| Scratch residual CNN experiments | 128/192 | Not recorded | Notebook 04 has no executed cells; no comparison CSV or scratch submission is present |
 
-1. **No confirmed test-pipeline bug found.** Test preprocessing and submission ordering appear consistent in notebook 03.
-2. **Most likely issue from available evidence: weak model performance / underpowered training configuration.** Validation scores are low for both the baseline and EfficientNet; the EfficientNet input size is 160, and only its top stages are fine-tuned. These are potential causes, not a confirmed implementation bug.
-3. **Cleaning is a lower-priority suspect.** Only 45 images are removed, with no strong class concentration. A comparison trained without these removals has not been recorded.
-4. **Scratch-model performance remains unknown.** Notebook 04 has checkpoints but no saved validation comparison output in the repository.
+These are tuning results, not an independent test estimate: the same validation split is used to select checkpoints and configurations. No Kaggle leaderboard scores are present, so the validation-to-leaderboard gap cannot be assessed.
 
-## Tiny-batch sanity test (Step 1)
+## Pipeline review
 
-The executed notebook `notebooks/05_sanity_overfit.ipynb` selected 64 examples from the same cleaned, stratified seed-42 training partition and applied notebook 03's RGB resize, `[0, 1]` scaling, and ImageNet normalization without augmentation.
+1. **Data and labels:** notebooks 02–07 use the same cleaned manifest convention and stratified seed-42 split. Notebook 06 independently reproduces the 857-example validation set and loads the best saved checkpoint strictly. No shuffled-label mismatch was identified in the reviewed pipeline.
+2. **Preprocessing:** notebook 03 uses RGB images, resizes to 160×160, scales and applies ImageNet normalization; augmentation is applied to training data only. The baseline uses 128×128 inputs. Notebook 07 proposes 224×224 inputs and a modified full-fine-tuning setup. The code review found no obvious train/validation/test preprocessing mismatch, but saved per-batch tensor statistics are not available.
+3. **Inference and submission:** notebook 03 builds test records from `sample_submission.csv` order, switches to evaluation mode, uses inference mode, and checks row count, IDs, label range, and output order. Independent checks of both tracked submission CSVs confirm 14,736 rows, `id,label` headers, matching sample order, and labels from 0 to 9. These checks do not validate predictions against hidden test labels.
+4. **Model training:** the recorded EfficientNet sweep uses class-weighted loss, augmentation on training data, and fine-tunes only the top two or three stages with BatchNorm held in evaluation mode. The winning input resolution is 160, below the challenge's 256-pixel source resolution; this and the limited unfrozen backbone are reasonable experiment limitations, not established causes of the score.
+5. **Tiny-batch sanity test:** notebook 05's retry memorized 64 unaugmented examples to 100% training accuracy using backbone LR `1e-4` and classifier LR `1e-3`. The initial all-parameter LR `1e-3` run performed poorly. This confirms the retry can fit the selected examples, but is not evidence that the full-data model generalizes. The retry duration is inconsistent across artifacts: the experiment log records 884.68 seconds, while the notebook's displayed epoch progress ends at about 5.3 minutes; treat the runtime as unverified.
+6. **Error analysis:** notebook 06 reproduces weighted F1 0.4195 and macro F1 0.4200. Per-class F1 ranges from 0.2034 (class 0) to 0.7652 (class 8); classes 0, 3, 4, 5, and 6 are below 0.36. The most frequent two-way confusions are 5↔6 (71 errors: 49 from 5 to 6, 22 from 6 to 5), 2↔3 (51), and 6↔7 (39). The notebook's visual assessment suggests morphology/shape overlap, but is qualitative rather than a verified class explanation.
+7. **Scratch experiments:** notebook 04 defines residual-CNN experiments, but has zero executed cells. Three checkpoint files are present, while the documented comparison CSV, fourth checkpoint, and `scratch_cnn_submission.csv` are absent. Those checkpoint files alone do not provide comparable validation results or prove that the notebook completed.
+8. **Full fine-tuning:** notebook 07 has zero executed cells. Its proposed run uses EfficientNet-B0 with all layers trainable, 224×224 inputs, training-mode BatchNorm, AdamW with separate learning rates, warm-up/cosine decay, class-weighted cross entropy with label smoothing, and CUDA AMP. No checkpoint, validation score, test probabilities, or experiment-log row for this run is present. The notebook requires a CUDA-enabled runtime; the saved diagnostic notebooks 05 and 06 report CPU-only PyTorch.
+9. **Historical course notebooks:** all ten notebooks in `past_notebooks/` are reference exercises, not evidence of challenge results. `notebooks/CONVENTIONS.md` correctly identifies PyTorch and the course's common data/model patterns.
 
-| Run | Optimizer setup | Final training accuracy | Runtime | Result |
-|---|---|---:|---:|---|
-| Initial | AdamW, all parameters at `1e-3`, no weight decay | 15.625% | ~16.6 min | Unstable: loss spiked above 300 |
-| Retry | AdamW, backbone `1e-4`, classifier `1e-3`, no weight decay | **100.000%** | 14.7 min | Tiny batch overfit passed |
+## Findings and interpretation
 
-The initial run's erratic loss and low accuracy indicated that `1e-3` was too aggressive for the entire pretrained backbone. Lowering only the backbone learning rate fixed the sanity test. The successful run supports that label alignment, preprocessing, cross-entropy, and gradient flow are functional; no label or normalization bug was found. Validation metrics are not applicable to this deliberately overfit diagnostic.
+- **No confirmed test-pipeline bug found.** The saved inference code and both submission files pass ordering, schema, count, and label-range checks.
+- **Primary measured issue is weak validation performance.** The best recorded score is 0.4195, with several weak classes and recurring confusions. The repository does not establish whether higher resolution, broader fine-tuning, augmentation changes, or cleaning choices would improve it.
+- **No evidence supports attributing the score to a single cause.** The tiny-subset fit makes a basic inability to optimize less likely, but does not rule out split difficulty, overfitting, dataset-specific issues, or other training limitations.
+- **No independent leaderboard evidence.** Public/private Kaggle performance is unknown from repository artifacts.
 
-The run log is `submissions/fix_experiment_log.csv`. Checkpoints and test probability arrays use distinct `fix_sanity_overfit_*` filenames; the initial run was preserved separately.
+## Repository/report consistency
 
-## Existing-model error analysis (Step 2)
+- `README.md` still contains placeholder results and generic framework text, despite the saved PyTorch results and submissions.
+- `report/template.tex` still has `--` result placeholders and states that training runs are not recorded; that statement is stale relative to the CSVs and checkpoints. It also contains unfinished team metadata and mandatory AI/tools disclosure prompts.
+- `NOTEBOOK_GUIDE.md` describes scratch outputs that are not currently present, including the comparison CSV and scratch submission. Update it after deciding whether notebook 04 will be run or retired.
+- The challenge data directory is present locally but excluded from version control by `.gitignore`; no original data files are tracked.
 
-The saved three-stage EfficientNet-B0 checkpoint was evaluated on the same cleaned, stratified seed-42 split (857 validation images). Its weighted F1 was **0.4195**, matching the recorded notebook 03 result; macro F1 was **0.4200**.
+## Recommended next actions
 
-| Class | Precision | Recall | F1 | Support |
-|---:|---:|---:|---:|---:|
-| 0 | 0.1558 | 0.2927 | 0.2034 | 41 |
-| 1 | 0.3671 | 0.4265 | 0.3946 | 68 |
-| 2 | 0.5614 | 0.4324 | 0.4885 | 148 |
-| 3 | 0.6122 | 0.2190 | 0.3226 | 137 |
-| 4 | 0.1754 | 0.6250 | 0.2740 | 16 |
-| 5 | 0.4143 | 0.2500 | 0.3118 | 116 |
-| 6 | 0.2965 | 0.4554 | 0.3592 | 112 |
-| 7 | 0.3644 | 0.4526 | 0.4038 | 95 |
-| 8 | 0.7213 | 0.8148 | 0.7652 | 54 |
-| 9 | 0.7333 | 0.6286 | 0.6769 | 70 |
+1. If GPU time is available, execute notebook 07 in a CUDA-enabled environment and record its validation score, checkpoint, test probabilities, runtime, and experiment-log row. Compare directly with 0.4195 on the same split.
+2. If notebook 07 does not improve clearly, stop broad architecture exploration and prioritize final assembly; do not treat unexecuted notebook 04 or its partial checkpoint files as measured results.
+3. Before submission, update the LaTeX report with verified experiments and leaderboard results (if available), complete team metadata and the AI/tools disclosure, and ensure the delivered notebooks have the required executed outputs.
+4. Bring `README.md` and `NOTEBOOK_GUIDE.md` into line with the actual results/artifacts, or clearly label planned versus completed work.
 
-The most frequent two-way confusion pairs were:
+## Evidence inventory
 
-1. **Class 5 ↔ 6:** 71 errors (5→6: 49; 6→5: 22).
-2. **Class 2 ↔ 3:** 51 errors (2→3: 16; 3→2: 35).
-3. **Class 6 ↔ 7:** 39 errors (6→7: 25; 7→6: 14).
-
-Visual inspection of 12 examples per pair suggests that these errors are **primarily morphological**: central-object shape, apparent size, and structure overlap. Color varies substantially within each pair and does not appear to be a reliable separator in these examples; background noise/texture and image quality may also contribute. This is a qualitative assessment of the displayed samples, not a verified class definition. Errors are concentrated in the three pairs above, but performance is weak across several classes too: classes 0, 3, 4, 5, and 6 have F1 below 0.36. Class 4's estimate is especially uncertain because it has only 16 validation examples.
-
-The executed analysis and inline image grids are in `notebooks/06_error_analysis.ipynb`. Machine-readable metrics and confusion counts are in `submissions/fix_error_analysis_per_class.csv` and `submissions/fix_error_analysis_confusion.csv`. Exported grids: `submissions/fix_error_analysis_pair_5_6.png`, `submissions/fix_error_analysis_pair_2_3.png`, and `submissions/fix_error_analysis_pair_6_7.png`.
-
-## Full fine-tuning (Step 3)
-
-`notebooks/07_full_finetune.ipynb` is prepared with EfficientNet-B0, all layers trainable from epoch 1, 224×224 inputs, training-mode BatchNorm, AdamW with separate early/later/head learning rates, one-epoch warm-up and cosine decay, class-weighted cross entropy with 0.05 label smoothing, and flips/rotations without color jitter. It uses AMP and pinned memory on CUDA, validation weighted-F1 early stopping, and separate checkpoint/probability paths.
-
-**This experiment has not been run.** The available project environment reports `torch.cuda.is_available() == False`; the notebook explicitly stops rather than attempting a full-data 224-pixel fine-tune on CPU. No Step 3 validation score, checkpoint, test probabilities, or experiment-log row exists yet. The next step is to run it in a CUDA-enabled Kaggle/Colab environment and compare its validation weighted F1 with the `0.4195` reference. If it does not improve clearly, stop training experiments and move to final assembly rather than spending the remaining time on a large architecture sweep.
-
-## Evidence files
-
-- `notebooks/02_baseline.ipynb`
-- `notebooks/03_final_model.ipynb`
-- `notebooks/04_scratch_cnn_experiments.ipynb`
-- `submissions/baseline_experiment.csv`
-- `submissions/experiment_comparison.csv`
-- `submissions/flagged_images.csv`
-- `notebooks/05_sanity_overfit.ipynb`
-- `notebooks/06_error_analysis.ipynb`
-- `notebooks/07_full_finetune.ipynb`
-- `submissions/fix_experiment_log.csv`
-- `submissions/fix_error_analysis_per_class.csv`
-- `submissions/fix_error_analysis_confusion.csv`
-- `submissions/fix_error_analysis_pair_5_6.png`
-- `submissions/fix_error_analysis_pair_2_3.png`
-- `submissions/fix_error_analysis_pair_6_7.png`
+- Pipeline and experiment notebooks: `notebooks/01_data_exploration.ipynb` through `notebooks/07_full_finetune.ipynb`.
+- Review and comparison records: `submissions/flagged_images.csv`, `submissions/baseline_experiment.csv`, `submissions/experiment_comparison.csv`, `submissions/fix_experiment_log.csv`.
+- Fine-tuning histories and checkpoints: `submissions/efficientnet_b0_*_history.json`, `submissions/efficientnet_b0_*_best.pt`.
+- Error-analysis artifacts: `submissions/fix_error_analysis_per_class.csv`, `submissions/fix_error_analysis_confusion.csv`, and the corresponding confusion/pair visualization PNGs.
+- Submission files: `submissions/baseline_cnn_submission.csv` and `submissions/final_submission.csv`.

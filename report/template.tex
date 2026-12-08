@@ -4,15 +4,13 @@
 % Replace the student IDs and Kaggle usernames before submission.
 \teamname{bababuba}
 \member{Pedro Matusita}{[Student ID]}{[Kaggle username]}
-\member{Gustavo Baeta}{[Student ID]}{[Kaggle username]}
+\member{Gustavo Baeta}{11239857}{gdomingues}
 \member{Lucas Lacerda}{[Student ID]}{[Kaggle username]}
-\member{Andre Rosenburg}{[Student ID]}{[Kaggle username]}
+\member{Andre Rosenburg}{11239160}{andresrosenburg}
 
 \begin{document}
 
 \maketitle
-\showrules % Read and understand the rules, then remove this command
-           % to use the full three-page allowance.
 
 % =========================================================
 \section{Dataset Description}
@@ -30,104 +28,69 @@ Submissions are evaluated using weighted F1.
 \label{sec:preprocessing}
 % =========================================================
 
-Notebook 01 checks image readability and dimensions, summarizes color
-statistics, and flags near-duplicates and other unusual images for review.
-It also searches for rotated matches to the confirmed artifact
-\texttt{train\_02998} (5-degree rotation steps; similarity threshold 0.70).
-This dataset-specific match is used for triage, not as a general corruption
-detector. The review CSV marks 45 images for removal, 261 to keep, and 3
-for review; training excludes only removal recommendations and images that
-fail readability or structure checks. The baseline resizes images to
-128$\times$128. The transfer-learning pipeline resizes to
-160$\times$160 and applies horizontal/vertical flips, rotations, mild
-brightness/contrast/saturation jitter, and ImageNet normalization to its
-training data.
+Notebook 01 checks image readability and dimensions, summarizes image
+statistics, and flags near-duplicates and unusual observations for review.
+Its search for rotated matches to \texttt{train\_02998} (5-degree steps,
+similarity threshold 0.70) is a dataset-specific triage heuristic, not a
+general corruption detector. Of 309 flagged images, 45 were marked for
+removal, 261 to keep, and 3 for review; training excludes only the removal
+recommendations and unreadable/malformed files. The cleaned set contains
+4,283 images. The baseline uses 128$\times$128 inputs; EfficientNet-B0
+uses 160$\times$160 inputs, ImageNet normalization, and training-only
+horizontal/vertical flips, rotations, and mild color jitter.
 
 % =========================================================
 \section{Experiments Log}
 \label{sec:log}
 % =========================================================
 
-The experiments use the same fixed, stratified 80/20 train/validation
-split (seed 42) and select checkpoints by validation weighted F1. The
-baseline and transfer-learning models are compared on that split; the
-validation set is also used to choose among fine-tuning settings, so the
-winning validation score is a tuning result. The final notebook evaluates
-the selected model and validates the test-submission format.
+All experiments use a fixed, stratified 80/20 split (seed 42; 857
+validation images) and select checkpoints by validation weighted F1.
+The baseline is a four-layer CNN trained from scratch at 128 pixels
+(batch size 64, Adam, learning rate $10^{-3}$, weight decay $10^{-4}$,
+dropout 0.25, up to 12 epochs). Transfer learning uses ImageNet-pretrained
+EfficientNet-B0 at 160 pixels with balanced cross-entropy. After head-only
+training, the sweep fine-tunes the top backbone stages (batch size 32,
+up to 8 epochs), changing learning rate, number of unfrozen stages, or
+dropout.
 
-% Optional: delete this table if you describe the setup in prose.
 \begin{center}
-\small\color{gray}
-\begin{tabularx}{\linewidth}{@{}lX@{}}
+\small
+\begin{tabularx}{\linewidth}{@{}l c c X@{}}
     \toprule
-    \textbf{Item} & \textbf{Setting} \\
+    \textbf{Experiment} & \textbf{Input} & \textbf{Val. weighted F1} & \textbf{Setting} \\
     \midrule
-    Data split        & Stratified 80/20 hold-out; random seed 42 \\
-    Metric            & Weighted F1; higher is better \\
-    Repetitions       & One fixed split; one run per configuration \\
-    Training defaults & Adam, cross-entropy, validation-based checkpointing and early stopping; see experiments below \\
-    Compute           & Automatically uses CUDA when available, otherwise CPU; hardware and run times: \guide{record after execution} \\
+    Baseline CNN & 128 & 0.3809 & From scratch; best epoch 11 \\
+    EfficientNet-B0 head-only & 160 & 0.3301 & Frozen ImageNet backbone \\
+    Fine-tuning reference & 160 & 0.3839 & Top 2 stages; LR $10^{-5}$; best epoch 7 \\
+    Fine-tuning, lower LR & 160 & 0.3492 & Top 2 stages; LR $3\times10^{-6}$; best epoch 8 \\
+    Fine-tuning, higher LR & 160 & 0.4029 & Top 2 stages; LR $3\times10^{-5}$; best epoch 6 \\
+    Fine-tuning, 3 stages & 160 & \textbf{0.4195} & Top 3 stages; LR $10^{-5}$; best epoch 5 \\
+    Fine-tuning, more dropout & 160 & 0.3824 & Top 2 stages; dropout 0.50; best epoch 8 \\
     \bottomrule
 \end{tabularx}
 \end{center}
 
-% ---------------------------------------------------------
-\subsection{E01: Baseline}
-\label{exp:e01}
-% ---------------------------------------------------------
+The best recorded result is 0.4195. Per-class evaluation of that
+checkpoint gives macro F1 0.4200; the most frequent two-way confusions
+are classes 5/6 (71 errors), 2/3 (51), and 6/7 (39). Classes 0, 3, 4, 5,
+and 6 have per-class F1 below 0.36. The 64-example sanity test reached
+100\% training accuracy, confirming that the model can fit a small
+subset but not establishing generalization. The validation split was
+used repeatedly for checkpoint and configuration selection, so these
+scores may be optimistic. No Kaggle leaderboard score is available in
+the recorded results.
 
-We train a four-layer convolutional neural network from scratch as a
-reference for the transfer-learning experiments. It uses three pooling
-stages, dropout, and a 10-class linear head. Training uses 128-pixel
-images, batches of 64, Adam (learning rate $10^{-3}$, weight decay
-$10^{-4}$), and at most 12 epochs, with a plateau scheduler and early
-stopping (patience 4).
-
-\begin{results}
-    Scratch CNN (128 px) & -- & -- \\
-\end{results}
-
-% ---------------------------------------------------------
-\subsection{E02: EfficientNet-B0 Head-Only Transfer Learning}
-\label{exp:e02}
-% ---------------------------------------------------------
-
-We initialize an EfficientNet-B0 backbone with ImageNet weights, replace
-its classifier for the 10 challenge classes, and train only the
-classification head before fine-tuning. The training pipeline uses
-160-pixel images, ImageNet normalization, class-weighted cross-entropy,
-Adam, and dropout 0.30 for up to 8 epochs. This phase provides a
-transfer-learning reference and the common starting checkpoint for the
-fine-tuning sweep.
-
-\begin{results}
-    EfficientNet-B0, frozen backbone & -- & -- \\
-\end{results}
-
-% ---------------------------------------------------------
-\subsection{E03: Controlled EfficientNet-B0 Fine-Tuning Sweep}
-\label{exp:e03}
-% ---------------------------------------------------------
-
-Starting from the head-only checkpoint, we fine-tune the top backbone
-stages for up to 8 epochs per configuration. Each trial changes one
-setting relative to the reference: fine-tuning learning rate, number of
-unfrozen stages, or classifier dropout. The selected checkpoint is the
-trial with the highest validation weighted F1.
-
-\begin{results}
-    Reference & -- & -- \\
-    Lower LR ($3\times10^{-6}$) & -- & -- \\
-    Higher LR ($3\times10^{-5}$) & -- & -- \\
-    Unfreeze 3 stages & -- & -- \\
-    Dropout 0.50 & -- & -- \\
-\end{results}
-
-The training notebooks currently contain no recorded training runs, so
-validation and leaderboard results are left as ``--''. After execution,
-replace these entries with the measured weighted-F1 scores and briefly
-state which configuration was selected, whether the leaderboard agreed
-with validation, and the main remaining limitation.
+The saved \texttt{final\_submission.csv} was checked for the expected
+\texttt{id,label} schema, all 14,736 test rows in sample-submission order,
+and labels in the range 0--9. These checks validate file format and
+ordering, not predictive performance. The scratch-CNN experiments and
+the 224-pixel full fine-tuning run have no saved notebook executions or
+validation results and are not included in the comparison. A separate
+256-pixel Colab full fine-tuning notebook is archived at
+\texttt{notebooks/08\_full\_finetune\_colab.ipynb}; it contains the
+experiment code but no recorded validation results, so it is also not
+included in the comparison.
 
 \mainbodyend % Marks the end of the page-limited main body. Do not remove.
 
@@ -142,8 +105,9 @@ with validation, and the main remaining limitation.
 \appendix
 
 \section{Team Contributions (mandatory)}
-\guide{Replace each line with the member's actual contributions; do not
-assign work based only on the experiment names.}
+\guide{Complete with each member's actual contributions; the repository
+does not identify individual ownership, so do not infer contributions
+from experiment names.}
 
 \guide{\textbf{Pedro Matusita}: [contributions].\\
 \textbf{Gustavo Baeta}: [contributions].\\
@@ -151,8 +115,9 @@ assign work based only on the experiment names.}
 \textbf{Andre Rosenburg}: [contributions].}
 
 \section{Use of AI and External Tools (mandatory)}
-\guide{List every AI model or external tool actually used, with its exact
-name/version and purpose, or write ``None''.}
+\guide{The team must list every AI model and external tool actually used,
+with exact name/version and purpose, or write ``None''. This information
+cannot be established from the experiment artifacts alone.}
 
 \section{Additional Material (optional)}
 \guide{Optional supporting material, e.g., learning curves, confusion
