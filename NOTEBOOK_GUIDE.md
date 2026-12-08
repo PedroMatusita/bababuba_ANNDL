@@ -26,10 +26,30 @@ The validation split is repeatedly used to compare settings and select a checkpo
 
 The notebook evaluates the model with the same main metrics as the baseline, compares recorded experiments, and creates and validates a final test submission CSV.
 
+## 4. `notebooks/04_scratch_cnn_experiments.ipynb` — Train a custom CNN from scratch
+
+This notebook preserves notebook 03 as the record of the transfer-learning attempt and tests a separate residual CNN trained from random initialization. It uses no pretrained architecture or weights. The model has four residual stages (32 to 192 channels), two residual blocks per stage, global average pooling, and a dropout classification head.
+
+The notebook runs these four experiments in order:
+
+| Run | Input size | Training augmentation | Classifier dropout | Comparison |
+|---|---:|---|---:|---|
+| `rescnn_128_no_aug` | 128 × 128 | None | 0.25 | Reference run |
+| `rescnn_128_aug` | 128 × 128 | Mild | 0.25 | Isolates augmentation vs. the reference |
+| `rescnn_192_aug` | 192 × 192 | Mild | 0.25 | Tests higher resolution vs. the 128-pixel augmented run |
+| `rescnn_192_dropout` | 192 × 192 | Mild | 0.40 | Tests stronger dropout vs. the 192-pixel augmented run |
+
+“Mild” augmentation is applied to training images only: random horizontal and vertical flips, random rotation up to 180 degrees, and brightness/contrast jitter of 0.10. Validation images are not augmented. All runs use the same cleaned data and seed-42 stratified 80/20 train/validation split, architecture, class-weighted cross-entropy loss, AdamW optimizer (learning rate `1e-3`, weight decay `1e-4`), batch size 32, and maximum of 20 epochs. A validation-loss scheduler reduces the learning rate on plateaus, and training can stop early after five epochs without improvement.
+
+For each run, the notebook saves the checkpoint from its best validation weighted-F1 epoch. It compares the runs using validation weighted F1, then evaluates the selected run with validation weighted/macro F1, per-class metrics, a confusion matrix, and misclassified examples. The comparison is written to `submissions/scratch_cnn_experiment_comparison.csv`; checkpoints are written as `submissions/rescnn_128_no_aug_best.pt`, `submissions/rescnn_128_aug_best.pt`, `submissions/rescnn_192_aug_best.pt`, and `submissions/rescnn_192_dropout_best.pt`. Finally, it uses the selected checkpoint to generate and validate `submissions/scratch_cnn_submission.csv`. These separate filenames leave notebook 03's submission and results untouched.
+
+The validation split is used both to choose each run's checkpoint and to select the winning configuration, so these scores are tuning results—not an independent test estimate. The notebook is designed for GPU training; running all four experiments on CPU may take a long time.
+
 ## Recommended order
 
 1. Run notebook 01 to inspect the data and create the image review CSV.
 2. Run notebook 02 to train and evaluate the baseline.
 3. Run notebook 03 to train and evaluate the transfer-learning model and create the final submission.
+4. Run notebook 04 to compare custom scratch-trained CNN experiments without changing notebook 03.
 
 The training notebooks need the challenge data and their Python dependencies installed. A notebook’s code and outputs should be run in the target environment before treating its training metrics or submission as current.
