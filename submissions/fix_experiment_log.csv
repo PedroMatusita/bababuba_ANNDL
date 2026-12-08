@@ -1,0 +1,3 @@
+run_name,backbone,resolution,key_hyperparameters,validation_weighted_f1,macro_f1,lowest_per_class_f1,runtime_seconds
+sanity_overfit_all_layers_lr1e3_run1,EfficientNet-B0 ImageNet,160,64 images; epochs=30; batch_size=16; all stages trainable; lr=1e-3; weight_decay=0; augmentation=none; dropout=0; CPU; runtime estimated from epoch log and artifact timestamps,not_applicable,not_applicable,not_applicable,993
+sanity_overfit_backbone_lr1e4_head_lr1e3,EfficientNet-B0 ImageNet,160,64 images; epochs=30; batch_size=16; backbone_lr=0.0001; classifier_lr=0.001; weight_decay=0; augmentation=none; dropout=0,not_applicable,not_applicable,not_applicable,884.68

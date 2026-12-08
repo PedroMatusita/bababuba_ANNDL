@@ -51,5 +51,11 @@ The validation split is used both to choose each run's checkpoint and to select 
 2. Run notebook 02 to train and evaluate the baseline.
 3. Run notebook 03 to train and evaluate the transfer-learning model and create the final submission.
 4. Run notebook 04 to compare custom scratch-trained CNN experiments without changing notebook 03.
+5. Run notebook 05 to check whether the EfficientNet-B0 setup can overfit a small, unaugmented training subset.
+6. Run notebook 06 to inspect the saved three-stage EfficientNet-B0 checkpoint's validation errors and most-confused image pairs without retraining.
+7. Run notebook 07 in a CUDA-enabled environment for the full 224-pixel EfficientNet-B0 fine-tuning experiment.
 
 The training notebooks need the challenge data and their Python dependencies installed. A notebook’s code and outputs should be run in the target environment before treating its training metrics or submission as current.
+
+Notebooks 05 and 06 write only to separate `fix_*` paths under `submissions/`; they do not overwrite the original data or notebook 04 experiment outputs.
+Notebook 07 also writes to separate `fix_full_finetune_*` paths and stops with an explicit message if no CUDA GPU is available.
