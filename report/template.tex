@@ -48,11 +48,13 @@ All experiments use a fixed, stratified 80/20 split (seed 42; 857
 validation images) and select checkpoints by validation weighted F1.
 The baseline is a four-layer CNN trained from scratch at 128 pixels
 (batch size 64, Adam, learning rate $10^{-3}$, weight decay $10^{-4}$,
-dropout 0.25, up to 12 epochs). Transfer learning uses ImageNet-pretrained
-EfficientNet-B0 at 160 pixels with balanced cross-entropy. After head-only
-training, the sweep fine-tunes the top backbone stages (batch size 32,
-up to 8 epochs), changing learning rate, number of unfrozen stages, or
-dropout.
+dropout 0.25, up to 12 epochs). The initial transfer-learning experiments
+use ImageNet-pretrained EfficientNet-B0 at 160 pixels with balanced
+cross-entropy. After head-only training, the sweep fine-tunes the top
+backbone stages (batch size 32, up to 8 epochs), changing learning rate,
+number of unfrozen stages, or dropout. This first transfer-learning
+approach underperformed: its best validation weighted F1 was 0.4195,
+only modestly above the scratch baseline's 0.3809.
 
 \begin{center}
 \small
@@ -71,26 +73,60 @@ dropout.
 \end{tabularx}
 \end{center}
 
-The best recorded result is 0.4195. Per-class evaluation of that
-checkpoint gives macro F1 0.4200; the most frequent two-way confusions
-are classes 5/6 (71 errors), 2/3 (51), and 6/7 (39). Classes 0, 3, 4, 5,
-and 6 have per-class F1 below 0.36. The 64-example sanity test reached
-100\% training accuracy, confirming that the model can fit a small
-subset but not establishing generalization. The validation split was
-used repeatedly for checkpoint and configuration selection, so these
-scores may be optimistic. No Kaggle leaderboard score is available in
-the recorded results.
+The best checkpoint from this initial sweep has macro F1 0.4200; its
+most frequent two-way confusions are classes 5/6 (71 errors), 2/3 (51),
+and 6/7 (39). Classes 0, 3, 4, 5, and 6 have per-class F1 below 0.36.
+The 64-example sanity test reached 100\% training accuracy, confirming
+that the model can fit a small subset but not establishing
+generalization.
+
+Later experiments changed the training recipe: the full backbone was
+fine-tuned rather than only its top stages, input resolution increased
+from 160 to 224 and then 256 pixels, and training used differential
+backbone/head learning rates with warm-up and cosine decay. The 256-pixel
+recipe also used horizontal/vertical flips and 90-degree rotations,
+class-weighted cross-entropy, and label smoothing. These later
+experiments achieved substantially higher validation weighted F1. The
+run-to-backbone mapping is based on the experiment records; the CSV logs
+provide resolution, learning rates, best epoch, and validation score.
+Run6's Kaggle leaderboard score is recorded separately because it is not
+the same metric as the validation score. Since multiple changes were
+introduced between experiments, the gains cannot be attributed to any
+single change.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l c c c X@{}}
+    \toprule
+    \textbf{Run / backbone} & \textbf{Input} & \textbf{Val. weighted F1} & \textbf{Kaggle score} & \textbf{Setting} \\
+    \midrule
+    \texttt{effb0\_full\_224} / B0 & 224 & 0.6274 & -- & Full fine-tuning; backbone LR $10^{-4}$; best epoch 13 \\
+    \texttt{run2} / B0 & 256 & 0.7091 & -- & Backbone LR $10^{-4}$; best epoch 37 \\
+    \texttt{run3} / B0 & 256 & 0.7605 & -- & Backbone LR $3\times10^{-4}$; best epoch 26 \\
+    \texttt{run6} / B2 & 256 & 0.7780 & 0.7648 & Backbone LR $3\times10^{-4}$; best epoch 17 \\
+    \texttt{run7} / B3 & 256 & \textbf{0.7873} & -- & Backbone LR $3\times10^{-4}$; best epoch 37 \\
+    \bottomrule
+\end{tabularx}
+\end{center}
+
+The first 224-pixel full fine-tuning run improved over the initial
+stage-limited experiments, and the 256-pixel B0 runs improved further.
+Increasing the backbone capacity to B2 and then B3 produced the highest
+logged validation scores. The run6 Kaggle score of 0.7648 is the
+competition result provided for B2; a Kaggle score for run7 was not
+available when this report was prepared. The validation split was used
+repeatedly for checkpoint and configuration selection, so validation
+scores may be optimistic and should not be confused with leaderboard
+scores.
 
 The saved \texttt{final\_submission.csv} was checked for the expected
 \texttt{id,label} schema, all 14,736 test rows in sample-submission order,
 and labels in the range 0--9. These checks validate file format and
-ordering, not predictive performance. The scratch-CNN experiments and
-the 224-pixel full fine-tuning run have no saved notebook executions or
-validation results and are not included in the comparison. A separate
-256-pixel Colab full fine-tuning notebook is archived at
-\texttt{notebooks/08\_full\_finetune\_colab.ipynb}; it contains the
-experiment code but no recorded validation results, so it is also not
-included in the comparison.
+ordering, not predictive performance. The 224- and 256-pixel full
+fine-tuning experiments are implemented in the archived Colab notebook at
+\texttt{notebooks/08\_full\_finetune\_colab.ipynb}; their available CSV
+logs are summarized above. No Kaggle leaderboard result is inferred
+from a validation score.
 
 \mainbodyend % Marks the end of the page-limited main body. Do not remove.
 
