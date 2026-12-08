@@ -1,0 +1,53 @@
+{
+  "config": {
+    "name": "Higher learning rate",
+    "slug": "higher_lr",
+    "trainable_top_stages": 2,
+    "learning_rate": 3e-05,
+    "dropout_rate": 0.3
+  },
+  "history": {
+    "train_loss": [
+      1.5353,
+      1.5046,
+      1.4583,
+      1.43,
+      1.4136,
+      1.41,
+      1.3831,
+      1.3768
+    ],
+    "val_loss": [
+      1.6945,
+      1.6361,
+      1.6378,
+      1.6484,
+      1.5816,
+      1.586,
+      1.548,
+      1.5482
+    ],
+    "val_weighted_f1": [
+      0.3309,
+      0.3821,
+      0.3683,
+      0.3723,
+      0.3885,
+      0.4029,
+      0.3815,
+      0.3647
+    ],
+    "learning_rate": [
+      3e-05,
+      3e-05,
+      3e-05,
+      3e-05,
+      3e-05,
+      3e-05,
+      3e-05,
+      3e-05
+    ]
+  },
+  "best_score_from_training_log": 0.4029,
+  "best_epoch": 6
+}

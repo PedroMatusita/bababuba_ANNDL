@@ -1,0 +1,8 @@
+model,key_settings,validation_weighted_f1
+Baseline CNN,image_size=128; batch_size=64; best_epoch=11; learning_rate=0.001; weight_decay=0.0001; dropout=0.25; augmentation=none,0.38090315
+EfficientNet-B0 head-only,ImageNet weights; image_size=160; batch_size=32; epochs=not recorded (reused checkpoint); lr=0.001; class_weight=balanced; augmentation=flips/rotations/mild color,0.33008269
+EfficientNet-B0 fine-tuning - Reference,top_stages=2; image_size=160; batch_size=32; epochs=7; lr=1e-05; dropout=0.3; weight_decay=0.0001; class_weight=balanced,0.38393215
+EfficientNet-B0 fine-tuning - Lower learning rate,top_stages=2; image_size=160; batch_size=32; epochs=8; lr=3e-06; dropout=0.3; weight_decay=0.0001; class_weight=balanced,0.34919389
+EfficientNet-B0 fine-tuning - Higher learning rate,top_stages=2; image_size=160; batch_size=32; epochs=6; lr=3e-05; dropout=0.3; weight_decay=0.0001; class_weight=balanced,0.40286943
+EfficientNet-B0 fine-tuning - Unfreeze 3 stages,top_stages=3; image_size=160; batch_size=32; epochs=5; lr=1e-05; dropout=0.3; weight_decay=0.0001; class_weight=balanced,0.41950050
+EfficientNet-B0 fine-tuning - More dropout,top_stages=2; image_size=160; batch_size=32; epochs=8; lr=1e-05; dropout=0.5; weight_decay=0.0001; class_weight=balanced,0.38244798

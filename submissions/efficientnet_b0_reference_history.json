@@ -1,0 +1,53 @@
+{
+  "config": {
+    "name": "Reference",
+    "slug": "reference",
+    "trainable_top_stages": 2,
+    "learning_rate": 1e-05,
+    "dropout_rate": 0.3
+  },
+  "history": {
+    "train_loss": [
+      1.5573,
+      1.544,
+      1.5078,
+      1.4855,
+      1.4799,
+      1.4819,
+      1.4668,
+      1.4567
+    ],
+    "val_loss": [
+      1.7392,
+      1.7162,
+      1.716,
+      1.7158,
+      1.6754,
+      1.6645,
+      1.6331,
+      1.6389
+    ],
+    "val_weighted_f1": [
+      0.3278,
+      0.34,
+      0.3533,
+      0.3396,
+      0.3537,
+      0.367,
+      0.3839,
+      0.3796
+    ],
+    "learning_rate": [
+      1e-05,
+      1e-05,
+      1e-05,
+      1e-05,
+      1e-05,
+      1e-05,
+      1e-05,
+      1e-05
+    ]
+  },
+  "best_score_from_training_log": 0.3839,
+  "best_epoch": 7
+}
